@@ -1,0 +1,67 @@
+@import "tailwindcss";
+
+@theme {
+  --color-cream: #f8f9fb;
+  --color-cream-dark: #eef1f5;
+  --color-mist: #e3eaf3;
+  --color-indigo: #5b6fb8;
+  --color-indigo-dark: #3f4f94;
+  --color-indigo-soft: #dde4f5;
+  --color-emerald: #4a9d7f;
+  --color-emerald-dark: #357a62;
+  --color-emerald-soft: #d6efe4;
+  --color-amber: #c9923f;
+  --color-amber-soft: #f5e6c8;
+  --color-coral: #d9534f;
+  --color-coral-dark: #b03c39;
+  --color-coral-soft: #f8dad8;
+  --color-ink: #252830;
+  --color-ink-light: #62666f;
+  --color-muted: #9ea3ab;
+
+  --color-bg: var(--color-cream);
+  --color-surface: #ffffff;
+  --color-surface-elevated: #ffffff;
+  --color-border: #e6e9ee;
+  --color-text: var(--color-ink);
+  --color-text-secondary: var(--color-ink-light);
+  --color-text-muted: var(--color-muted);
+  --color-primary: var(--color-indigo-dark);
+  --color-primary-soft: var(--color-indigo-soft);
+
+  --font-sans: "Inter", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+}
+
+html.dark {
+  --color-bg: #1a1c20;
+  --color-surface: #24262c;
+  --color-surface-elevated: #2c2f36;
+  --color-border: #3a3e46;
+  --color-text: #f0f1f4;
+  --color-text-secondary: #b8bcc4;
+  --color-text-muted: #82868e;
+  --color-cream-dark: #2a2d33;
+  --color-mist: #282b34;
+  --color-indigo-soft: rgba(91, 111, 184, 0.18);
+  --color-emerald-soft: rgba(74, 157, 127, 0.18);
+  --color-amber-soft: rgba(201, 146, 63, 0.18);
+  --color-coral-soft: rgba(217, 83, 79, 0.18);
+}
+
+:root {
+  font-family: var(--font-sans);
+  color: var(--color-text);
+  background: var(--color-bg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body { margin: 0; min-height: 100svh; }
+#root { min-height: 100svh; }
+html { -webkit-tap-highlight-color: transparent; }
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--color-border); border-radius: 9999px; }
+::-webkit-scrollbar-thumb:hover { background: var(--color-muted); }
+*:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
