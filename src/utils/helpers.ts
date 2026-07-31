@@ -1,6 +1,6 @@
 import type { Consumable, ExpiryStatus } from '../types'
 
-const EXPIRING_SOON_DAYS = 30
+const EXPIRING_SOON_DAYS = 3
 
 export function cn(...classes: (string | false | null | undefined)[]): string {
   return classes.filter(Boolean).join(' ')
@@ -8,6 +8,18 @@ export function cn(...classes: (string | false | null | undefined)[]): string {
 
 export function generateId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+}
+
+/** Calculate the effective expiry date based on mode */
+export function getEffectiveExpiryDate(item: Consumable): string | null {
+  if (item.expiryMode === 'opened') {
+    if (!item.openedDate || !item.usageDays) return null
+    const opened = new Date(item.openedDate)
+    if (isNaN(opened.getTime())) return null
+    opened.setDate(opened.getDate() + item.usageDays)
+    return opened.toISOString().slice(0, 10)
+  }
+  return item.expiryDate
 }
 
 /** Calculate days until expiry (negative = already expired) */
@@ -22,8 +34,19 @@ export function daysUntilExpiry(expiryDate: string | null): number | null {
   return Math.ceil(diff / (1000 * 60 * 60 * 24))
 }
 
-/** Get expiry status for a consumable */
-export function getExpiryStatus(expiryDate: string | null): ExpiryStatus {
+/** Get expiry status for a consumable (works with both modes) */
+export function getExpiryStatus(item: Consumable): ExpiryStatus {
+  const effectiveDate = getEffectiveExpiryDate(item)
+  if (!effectiveDate) return 'no-date'
+  const days = daysUntilExpiry(effectiveDate)
+  if (days === null) return 'no-date'
+  if (days < 0) return 'expired'
+  if (days <= EXPIRING_SOON_DAYS) return 'expiring'
+  return 'normal'
+}
+
+/** Legacy overload: also accept a date string directly */
+export function getStatusFromExpiryDate(expiryDate: string | null): ExpiryStatus {
   if (!expiryDate) return 'no-date'
   const days = daysUntilExpiry(expiryDate)
   if (days === null) return 'no-date'
@@ -51,16 +74,45 @@ export function getStatusInfo(status: ExpiryStatus): {
   }
 }
 
-/** Format expiry date for display with remaining days */
-export function formatExpiry(expiryDate: string | null): { date: string; remaining: string | null } {
-  if (!expiryDate) return { date: '无', remaining: null }
-  const days = daysUntilExpiry(expiryDate)
-  if (days === null) return { date: expiryDate, remaining: null }
+/** Format expiry for display with remaining days */
+export function formatExpiry(item: Consumable): {
+  date: string
+  remaining: string | null
+  countdownText: string | null
+} {
+  const effectiveDate = getEffectiveExpiryDate(item)
+  if (!effectiveDate) return { date: '无', remaining: null, countdownText: null }
+
+  const days = daysUntilExpiry(effectiveDate)
+  if (days === null) return { date: effectiveDate, remaining: null, countdownText: null }
+
   let remaining: string
   if (days < 0) remaining = `已过期 ${Math.abs(days)} 天`
   else if (days === 0) remaining = '今天到期'
   else remaining = `还剩 ${days} 天`
-  return { date: expiryDate, remaining }
+
+  // Countdown text for opened mode
+  let countdownText: string | null = null
+  if (item.expiryMode === 'opened' && item.openedDate && item.usageDays) {
+    const totalDays = item.usageDays
+    const usedDays = totalDays - days
+    countdownText = `开封第 ${Math.max(0, usedDays)} / ${totalDays} 天`
+  }
+
+  return { date: effectiveDate, remaining, countdownText }
+}
+
+/** Get progress percentage for opened-mode countdown (0-100) */
+export function getOpenedProgress(item: Consumable): number | null {
+  if (item.expiryMode !== 'opened' || !item.openedDate || !item.usageDays) return null
+  const effectiveDate = getEffectiveExpiryDate(item)
+  if (!effectiveDate) return null
+  const days = daysUntilExpiry(effectiveDate)
+  if (days === null) return null
+  const totalDays = item.usageDays
+  const usedDays = totalDays - days
+  const progress = Math.min(100, Math.max(0, (usedDays / totalDays) * 100))
+  return Math.round(progress)
 }
 
 /** Check if stock is low */
@@ -83,5 +135,13 @@ export function addMonths(dateStr: string, months: number): string {
   const d = new Date(dateStr)
   if (isNaN(d.getTime())) return dateStr
   d.setMonth(d.getMonth() + months)
+  return d.toISOString().slice(0, 10)
+}
+
+/** Add days to a date string */
+export function addDays(dateStr: string, days: number): string {
+  const d = new Date(dateStr)
+  if (isNaN(d.getTime())) return dateStr
+  d.setDate(d.getDate() + days)
   return d.toISOString().slice(0, 10)
 }

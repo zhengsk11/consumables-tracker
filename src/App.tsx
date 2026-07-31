@@ -17,6 +17,7 @@ import { useTheme } from './hooks/useTheme'
 import type { Consumable } from './types'
 import {
   cn,
+  getEffectiveExpiryDate,
   getExpiryStatus,
   getTotalCost,
   isLowStock,
@@ -40,7 +41,7 @@ function App() {
     let expired = 0
     let lowStock = 0
     for (const item of items) {
-      const status = getExpiryStatus(item.expiryDate)
+      const status = getExpiryStatus(item)
       if (status === 'expiring') expiring++
       else if (status === 'expired') expired++
       if (isLowStock(item)) lowStock++
@@ -66,9 +67,11 @@ function App() {
     const sorted = [...result]
     if (sortBy === 'expiry') {
       sorted.sort((a, b) => {
-        if (!a.expiryDate) return 1
-        if (!b.expiryDate) return -1
-        return a.expiryDate.localeCompare(b.expiryDate)
+        const da = getEffectiveExpiryDate(a)
+        const db = getEffectiveExpiryDate(b)
+        if (!da) return 1
+        if (!db) return -1
+        return da.localeCompare(db)
       })
     } else if (sortBy === 'name') {
       sorted.sort((a, b) => a.name.localeCompare(b.name))

@@ -1,12 +1,46 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Consumable } from '../types'
-import { generateId } from '../utils/helpers'
+import { generateId, todayDate } from '../utils/helpers'
 
-const STORAGE_KEY = 'consumables-tracker-data'
+const STORAGE_KEY = 'consumables-tracker-data-v2'
 
 const DEFAULT_CATEGORIES = ['全部', '日用品', '美妆护肤', '药品', '食品', '办公用品', '其他']
 
+const DAY = 86400000
+
 const DEFAULT_ITEMS: Consumable[] = [
+  {
+    id: generateId(),
+    name: '活性炭滤芯',
+    category: '日用品',
+    quantity: 1,
+    minStock: 1,
+    unit: '个',
+    expiryMode: 'opened',
+    openedDate: new Date(Date.now() - 7 * DAY).toISOString().slice(0, 10),
+    usageDays: 10,
+    expiryDate: null,
+    location: '净水器',
+    price: 35,
+    note: '开封后 10 天需更换',
+    createdAt: Date.now() - 7 * DAY,
+  },
+  {
+    id: generateId(),
+    name: '隐形眼镜护理液',
+    category: '美妆护肤',
+    quantity: 1,
+    minStock: 1,
+    unit: '瓶',
+    expiryMode: 'opened',
+    openedDate: new Date(Date.now() - 85 * DAY).toISOString().slice(0, 10),
+    usageDays: 90,
+    expiryDate: null,
+    location: '化妆台',
+    price: 45,
+    note: '开封后 3 个月内用完',
+    createdAt: Date.now() - 85 * DAY,
+  },
   {
     id: generateId(),
     name: '防晒霜 SPF50',
@@ -14,24 +48,14 @@ const DEFAULT_ITEMS: Consumable[] = [
     quantity: 1,
     minStock: 1,
     unit: '瓶',
-    expiryDate: new Date(Date.now() + 15 * 86400000).toISOString().slice(0, 10),
+    expiryMode: 'fixed',
+    openedDate: null,
+    usageDays: null,
+    expiryDate: new Date(Date.now() + 15 * DAY).toISOString().slice(0, 10),
     location: '化妆台抽屉',
     price: 128,
-    note: '开封后 12 个月内用完',
-    createdAt: Date.now() - 86400000 * 5,
-  },
-  {
-    id: generateId(),
-    name: '医用口罩',
-    category: '日用品',
-    quantity: 3,
-    minStock: 5,
-    unit: '盒',
-    expiryDate: new Date(Date.now() + 180 * 86400000).toISOString().slice(0, 10),
-    location: '玄关柜',
-    price: 25,
     note: '',
-    createdAt: Date.now() - 86400000 * 3,
+    createdAt: Date.now() - 5 * DAY,
   },
   {
     id: generateId(),
@@ -40,17 +64,40 @@ const DEFAULT_ITEMS: Consumable[] = [
     quantity: 2,
     minStock: 1,
     unit: '瓶',
-    expiryDate: new Date(Date.now() - 10 * 86400000).toISOString().slice(0, 10),
+    expiryMode: 'fixed',
+    openedDate: null,
+    usageDays: null,
+    expiryDate: new Date(Date.now() - 10 * DAY).toISOString().slice(0, 10),
     location: '药箱',
     price: 65,
     note: '已过期，需购买',
-    createdAt: Date.now() - 86400000 * 30,
+    createdAt: Date.now() - 30 * DAY,
   },
 ]
 
 interface StoredData {
   items: Consumable[]
   categories: string[]
+}
+
+// Migration: handle old data without expiryMode
+function migrateItem(item: Partial<Consumable>): Consumable {
+  return {
+    id: item.id || generateId(),
+    name: item.name || '未命名',
+    category: item.category || '其他',
+    quantity: item.quantity ?? 1,
+    minStock: item.minStock ?? 0,
+    unit: item.unit || '个',
+    expiryMode: item.expiryMode || 'fixed',
+    openedDate: item.openedDate || null,
+    usageDays: item.usageDays || null,
+    expiryDate: item.expiryDate || null,
+    location: item.location || '',
+    price: item.price || 0,
+    note: item.note || '',
+    createdAt: item.createdAt || Date.now(),
+  }
 }
 
 function loadData(): StoredData {
@@ -62,8 +109,17 @@ function loadData(): StoredData {
     if (saved) {
       const parsed = JSON.parse(saved) as StoredData
       return {
-        items: parsed.items || [],
+        items: (parsed.items || []).map(migrateItem),
         categories: parsed.categories?.length ? parsed.categories : DEFAULT_CATEGORIES,
+      }
+    }
+    // Try old key
+    const oldSaved = localStorage.getItem('consumables-tracker-data')
+    if (oldSaved) {
+      const oldParsed = JSON.parse(oldSaved) as StoredData
+      return {
+        items: (oldParsed.items || []).map(migrateItem),
+        categories: oldParsed.categories?.length ? oldParsed.categories : DEFAULT_CATEGORIES,
       }
     }
   } catch {
@@ -107,6 +163,17 @@ export function useConsumables() {
     )
   }, [])
 
+  // Mark as opened today (quick action for opened-mode items)
+  const markAsOpened = useCallback((id: string, usageDays: number) => {
+    setItems((prev) =>
+      prev.map((i) =>
+        i.id === id
+          ? { ...i, expiryMode: 'opened', openedDate: todayDate(), usageDays }
+          : i,
+      ),
+    )
+  }, [])
+
   return {
     items,
     categories,
@@ -114,5 +181,6 @@ export function useConsumables() {
     updateItem,
     deleteItem,
     adjustQuantity,
+    markAsOpened,
   }
 }

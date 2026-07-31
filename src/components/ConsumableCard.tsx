@@ -2,6 +2,7 @@ import {
   AlertTriangle,
   CalendarClock,
   Edit2,
+  Flame,
   MapPin,
   Minus,
   Package,
@@ -12,8 +13,9 @@ import type { Consumable } from '../types'
 import {
   cn,
   formatExpiry,
-  getStatusInfo,
   getExpiryStatus,
+  getOpenedProgress,
+  getStatusInfo,
   isLowStock,
 } from '../utils/helpers'
 
@@ -25,10 +27,12 @@ interface ConsumableCardProps {
 }
 
 export function ConsumableCard({ item, onEdit, onDelete, onAdjustQty }: ConsumableCardProps) {
-  const status = getExpiryStatus(item.expiryDate)
+  const status = getExpiryStatus(item)
   const statusInfo = getStatusInfo(status)
-  const expiryInfo = formatExpiry(item.expiryDate)
+  const expiryInfo = formatExpiry(item)
   const lowStock = isLowStock(item)
+  const progress = getOpenedProgress(item)
+  const isOpenedMode = item.expiryMode === 'opened'
 
   return (
     <div
@@ -55,8 +59,14 @@ export function ConsumableCard({ item, onEdit, onDelete, onAdjustQty }: Consumab
             >
               {statusInfo.label}
             </span>
-            {lowStock && (
+            {isOpenedMode && (
               <span className="flex shrink-0 items-center gap-0.5 rounded-full bg-coral-soft px-2 py-0.5 text-[10px] font-semibold text-coral-dark">
+                <Flame className="h-3 w-3" />
+                开封中
+              </span>
+            )}
+            {lowStock && (
+              <span className="flex shrink-0 items-center gap-0.5 rounded-full bg-amber-soft px-2 py-0.5 text-[10px] font-semibold text-amber">
                 <AlertTriangle className="h-3 w-3" />
                 低库存
               </span>
@@ -96,24 +106,51 @@ export function ConsumableCard({ item, onEdit, onDelete, onAdjustQty }: Consumab
         </div>
       </div>
 
-      {/* Expiry info */}
-      {item.expiryDate && (
-        <div className="mt-3 flex items-center gap-2">
-          <CalendarClock className={cn('h-4 w-4', statusInfo.text)} />
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-text-secondary">{expiryInfo.date}</span>
+      {/* Expiry info with progress bar */}
+      {(isOpenedMode || item.expiryDate) && (
+        <div className="mt-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              {isOpenedMode ? (
+                <Flame className={cn('h-4 w-4', statusInfo.text)} />
+              ) : (
+                <CalendarClock className={cn('h-4 w-4', statusInfo.text)} />
+              )}
+              <span className="text-xs text-text-secondary">{expiryInfo.date}</span>
+            </div>
             {expiryInfo.remaining && (
-              <span className={cn('text-xs font-semibold', statusInfo.text)}>
+              <span className={cn('text-xs font-bold', statusInfo.text)}>
                 {expiryInfo.remaining}
               </span>
             )}
           </div>
+
+          {/* Progress bar for opened mode */}
+          {isOpenedMode && progress !== null && (
+            <div className="mt-2">
+              <div className="h-2 w-full overflow-hidden rounded-full bg-cream-dark dark:bg-surface">
+                <div
+                  className={cn(
+                    'h-full rounded-full transition-all',
+                    status === 'expired'
+                      ? 'bg-coral'
+                      : status === 'expiring'
+                        ? 'bg-amber'
+                        : 'bg-emerald',
+                  )}
+                  style={{ width: `${progress}%` }}
+                />
+              </div>
+              {expiryInfo.countdownText && (
+                <p className="mt-1 text-[10px] text-text-muted">{expiryInfo.countdownText}</p>
+              )}
+            </div>
+          )}
         </div>
       )}
 
       {/* Footer: quantity & price */}
       <div className="mt-3 flex items-center justify-between border-t border-border pt-3 dark:border-border/50">
-        {/* Quantity controls */}
         <div className="flex items-center gap-2">
           <button
             onClick={() => onAdjustQty(item.id, -1)}
@@ -136,7 +173,6 @@ export function ConsumableCard({ item, onEdit, onDelete, onAdjustQty }: Consumab
           </button>
         </div>
 
-        {/* Price */}
         {item.price > 0 && (
           <div className="text-right">
             <p className="text-xs text-text-muted">
